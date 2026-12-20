@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+*.egg-info/
+build/
+dist/
+.DS_Store
+
+# Runtime data and logs
+data/videos/*
+data/metadata/*
+data/logs/*
+!data/videos/.gitkeep
+!data/metadata/.gitkeep
+!data/logs/.gitkeep

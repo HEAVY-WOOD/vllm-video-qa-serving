@@ -1,0 +1,14 @@
+runtime:
+  python_env: /path/to/venv
+  data_root: /path/to/data
+
+model:
+  name: qwen2.5-vl-7b-instruct
+  path: /path/to/model
+  dtype: bfloat16
+  tensor_parallel_size: 1
+
+workers:
+  - id: worker-0
+    gpu: "0"
+    port: 8101

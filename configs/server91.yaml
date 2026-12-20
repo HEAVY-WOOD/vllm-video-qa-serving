@@ -1,0 +1,44 @@
+runtime:
+  python_env: /home/yaofuming/DEV/learn-agent-cache-routing/.venv
+  data_root: /home/yaofuming/DEV/vllm-video-qa-serving/data
+
+# Stage 5 keeps the gateway on mock workers. Set this to real only in a
+# later, explicitly approved rollout after the offline checks pass.
+worker_mode: mock
+
+model:
+  name: qwen2.5-vl-7b-instruct
+  path: /home/yaofuming/.cache/huggingface/hub/models--Qwen--Qwen2.5-VL-7B-Instruct/snapshots/cc594898137f460bfe9f0759e9844b3ce807cfb5
+  dtype: bfloat16
+  tensor_parallel_size: 1
+
+workers:
+  - id: worker-0
+    gpu: "0"
+    host: 127.0.0.1
+    port: 8101
+    health_path: /health
+    request_path: /v1/chat/completions
+    enable_prefix_caching: true
+  - id: worker-1
+    gpu: "1"
+    host: 127.0.0.1
+    port: 8102
+    health_path: /health
+    request_path: /v1/chat/completions
+    enable_prefix_caching: true
+
+gateway:
+  host: 0.0.0.0
+  port: 8000
+  max_video_size_mb: 512
+  max_video_duration_s: 600
+  request_timeout_s: 180
+
+routing:
+  session_affinity: true
+  spillover_on_unhealthy_worker: true
+  max_concurrent_requests_per_worker: 1
+
+mock:
+  token_delay_ms: 0

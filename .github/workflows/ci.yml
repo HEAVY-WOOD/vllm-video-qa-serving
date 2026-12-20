@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install ffprobe
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+
+      - name: Install project
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[test]"
+
+      - name: Compile Python sources
+        run: python -m compileall -q src scripts tests
+
+      - name: Run regression suite
+        run: python -m unittest discover -s tests/regression -p 'test_*.py' -v
+
+      - name: Run pytest suite
+        run: python -m pytest -q tests
