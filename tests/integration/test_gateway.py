@@ -28,8 +28,8 @@ def test_health_and_readiness(tmp_path):
 
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
-    assert ready.status_code == 503
-    assert "workers" in ready.json()["detail"]
+    assert ready.status_code == 200
+    assert "ready_workers=mock-worker-0" in ready.json()["detail"]
 
 
 def test_upload_persists_metadata(tmp_path, monkeypatch):

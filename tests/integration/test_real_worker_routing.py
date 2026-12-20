@@ -34,8 +34,28 @@ workers:
     async def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":
             return httpx.Response(200, json={"status": "ok"})
+        if request.url.path == "/metrics":
+            return httpx.Response(
+                200,
+                text=(
+                    "vllm:prefix_cache_queries_total 0\n"
+                    "vllm:prefix_cache_hits_total 0\n"
+                    "vllm:mm_cache_queries_total 0\n"
+                    "vllm:mm_cache_hits_total 0\n"
+                ),
+            )
         body = json.loads(request.content)
         assert body["model"] == "qwen2.5-vl-7b-instruct"
+        if body.get("stream"):
+            return httpx.Response(
+                200,
+                text=(
+                    'data: {"choices":[{"delta":{"content":"real worker result"}}]}\n'
+                    'data: {"choices":[{"delta":{},"finish_reason":"stop"}],'
+                    '"usage":{"prompt_tokens":1,"completion_tokens":3,"total_tokens":4}}\n'
+                    'data: [DONE]\n'
+                ),
+            )
         return httpx.Response(
             200,
             json={

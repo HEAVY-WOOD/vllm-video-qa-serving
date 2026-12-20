@@ -6,6 +6,7 @@ from videoqa.config import DEFAULT_CONFIG_PATH, data_root_from_config, load_conf
 def test_default_config_is_portable_and_writable():
     config = load_config()
     assert DEFAULT_CONFIG_PATH.name == "default.yaml"
+    assert config["worker_mode"] == "mock"
     data_root = data_root_from_config(config)
-    assert data_root == Path(__file__).resolve().parents[2] / "data"
-    assert "/home/yaofuming" not in str(data_root)
+    expected_root = (DEFAULT_CONFIG_PATH.parent / "../data").resolve()
+    assert data_root == expected_root

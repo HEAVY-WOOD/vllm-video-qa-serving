@@ -23,10 +23,11 @@ workers:
 
 
 def _event_data(body: str, event_name: str) -> dict:
-    blocks = body.strip().split("\n\nevent: ")
-    for block in blocks:
-        if block.startswith(event_name):
-            line = next(line for line in block.splitlines() if line.startswith("data: "))
+    current_event = None
+    for line in body.splitlines():
+        if line.startswith("event: "):
+            current_event = line[7:]
+        elif line.startswith("data: ") and current_event == event_name:
             return json.loads(line[6:])
     raise AssertionError(f"missing event {event_name}")
 
