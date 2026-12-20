@@ -9,7 +9,7 @@ import yaml
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "server91.yaml"
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "default.yaml"
 
 
 def load_config(path: str | Path | None = None) -> dict[str, Any]:
@@ -28,4 +28,9 @@ def data_root_from_config(config: dict[str, Any]) -> Path:
     data_root = runtime.get("data_root")
     if not data_root:
         raise ValueError("runtime.data_root is required")
-    return Path(data_root).expanduser().resolve()
+    path = Path(data_root).expanduser()
+    if not path.is_absolute():
+        config_path = config.get("_config_path")
+        base = Path(config_path).resolve().parent if config_path else PROJECT_ROOT
+        path = base / path
+    return path.resolve()

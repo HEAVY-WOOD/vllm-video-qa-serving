@@ -1,0 +1,23 @@
+# Portable mock defaults used when VIDEOQA_CONFIG is not set.
+runtime:
+  python_env: .venv
+  data_root: ../data
+
+worker_mode: mock
+
+model:
+  name: mock-model
+  path: /tmp/mock-model
+  dtype: bfloat16
+  tensor_parallel_size: 1
+
+workers:
+  - id: mock-worker-0
+    gpu: "none"
+    host: 127.0.0.1
+    port: 0
+
+routing:
+  session_affinity: true
+  spillover_on_unhealthy_worker: true
+  max_concurrent_requests_per_worker: 1
