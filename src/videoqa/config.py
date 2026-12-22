@@ -19,6 +19,18 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     loaded = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     if not isinstance(loaded, dict):
         raise ValueError(f"config root must be a mapping: {config_path}")
+    # Explicit file paths are relative to the YAML, independent of launch cwd.
+    # Leave bare Hugging Face repository IDs unchanged.
+    def localize(section: dict[str, Any], key: str) -> None:
+        value = section.get(key)
+        if isinstance(value, str) and value.startswith(("./", "../", "~/")):
+            section[key] = str((config_path.parent / Path(value).expanduser()).resolve())
+
+    localize(loaded.get("runtime", {}), "python_env")
+    localize(loaded.get("model", {}), "path")
+    for worker in loaded.get("workers", []):
+        for key in ("python_env", "model_path", "allowed_local_media_path"):
+            localize(worker, key)
     loaded["_config_path"] = str(config_path)
     return loaded
 

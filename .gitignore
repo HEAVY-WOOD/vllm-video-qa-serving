@@ -15,3 +15,10 @@ data/logs/*
 !data/videos/.gitkeep
 !data/metadata/.gitkeep
 !data/logs/.gitkeep
+
+# Host-specific links, diagnostics and benchmark output
+/.venv
+/models/
+configs/*.local.yaml
+data/diagnostics/
+data/benchmarks/
