@@ -3,7 +3,7 @@ PYTHON ?= python3
 .PHONY: compile test package clean
 
 compile:
-	$(PYTHON) -m compileall -q src scripts tests
+	$(PYTHON) -m compileall -q src scripts tests benchmarks
 
 test:
 	PYTHON=$(PYTHON) ./scripts/run_regression.sh

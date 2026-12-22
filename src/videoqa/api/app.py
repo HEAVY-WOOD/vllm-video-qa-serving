@@ -21,6 +21,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
+from videoqa import __version__
 from videoqa.api.schemas import (
     DoneEvent,
     ErrorEvent,
@@ -189,7 +190,7 @@ def create_app(
     app = FastAPI(
         lifespan=lifespan,
         title="vLLM Video QA Serving",
-        version="0.1.0",
+        version=__version__,
         description="Stage-6 gateway with configurable mock or real worker mode.",
     )
     app.state.config = config
