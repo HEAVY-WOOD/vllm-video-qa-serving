@@ -3,18 +3,20 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from videoqa.api.app import create_app
 from videoqa.worker.client import VLLMWorkerClient
 
 
-def test_real_mode_session_route_with_mock_transport(tmp_path):
+@pytest.mark.parametrize("failure", ["http", "timeout", "zero", "bool", "missing", "invalid", "overflow"])
+def test_real_mode_session_route_with_mock_transport(tmp_path, failure):
     config = tmp_path / "config.yaml"
     data_root = tmp_path / "data"
     config.write_text(
         f"""runtime:
-  python_env: /home/yaofuming/DEV/learn-agent-cache-routing/.venv
+  python_env: /tmp/mock-venv
   data_root: {data_root}
 worker_mode: real
 model:
@@ -31,6 +33,10 @@ workers:
         encoding="utf-8",
     )
 
+    counted = []
+    generated = []
+    fail = False
+
     async def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":
             return httpx.Response(200, json={"status": "ok"})
@@ -46,6 +52,24 @@ workers:
             )
         body = json.loads(request.content)
         assert body["model"] == "qwen2.5-vl-7b-instruct"
+        if request.url.path == "/tokenize":
+            assert body["add_generation_prompt"] is True
+            counted.append(body["messages"])
+            if fail:
+                # First try the untrimmed request. Fail while checking the cut.
+                if len(body["messages"]) == 5 or failure == "overflow":
+                    return httpx.Response(200, json={"count": 8300})
+                if failure == "http":
+                    return httpx.Response(400, text="template failure")
+                if failure == "timeout":
+                    raise httpx.ReadTimeout("tokenizer timeout")
+                if failure == "invalid":
+                    return httpx.Response(200, text="not JSON")
+                values = {"zero": {"count": 0}, "bool": {"count": True}, "missing": {}}
+                return httpx.Response(200, json=values[failure])
+            return httpx.Response(200, json={"count": 1, "max_model_len": 8192})
+        assert body["messages"] == counted[-1]
+        generated.append(body["messages"])
         if body.get("stream"):
             return httpx.Response(
                 200,
@@ -101,4 +125,22 @@ workers:
     assert turn.status_code == 200
     assert "real worker result" in turn.text
 
+    sid = created.json()["session_id"]
+    url = f"/v1/sessions/{sid}/turns"
+    assert client.post(url, json={"question": "more"}).status_code == 200
+    before = app.state.sessions.history(sid)
+    fail = True
+    failed = client.post(url, json={"question": "bad"})
+    assert failed.status_code == (413 if failure == "overflow" else 502)
+    assert len(generated) == 2
+    assert app.state.workers["real-worker-0"].active_requests == 0
+    assert app.state.sessions.history(sid) == before
+    fail = False
+    recovered = client.post(url, json={"question": "retry"})
+    assert recovered.status_code == 200
+    assert len(generated) == 3
+    assert generated[-1][:-1] == [msg.model_dump() for msg in before]
+    assert generated[-1][0]["content"][0]["type"] == "video_url"
+    assert generated[-1][-1]["content"] == [{"type": "text", "text": "retry"}]
+    assert app.state.sessions.get(sid).recovery_count == 1
     asyncio.run(async_client.aclose())

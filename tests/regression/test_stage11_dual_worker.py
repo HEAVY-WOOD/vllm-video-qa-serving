@@ -43,6 +43,8 @@ class DualWorkerRegressionTest(unittest.TestCase):
                 if not self.health[worker_id]:
                     return httpx.Response(503, text="unavailable")
                 return httpx.Response(200, json={"status": "ok"})
+            if request.url.path == "/tokenize":
+                return httpx.Response(200, json={"count": 10, "max_model_len": 8192})
             if request.url.path == "/metrics":
                 self.metric_calls[worker_id] += 1
                 scale = self.metric_calls[worker_id]
