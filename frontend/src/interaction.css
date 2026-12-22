@@ -1,0 +1,233 @@
+.timeline {
+  margin-top: 10px;
+}
+.timeRail {
+  position: relative;
+  height: 44px;
+}
+.timeTrack,
+.timeRail input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 8px;
+  background: #dfe5dd;
+  border-radius: 6px;
+}
+.timeTrack {
+  overflow: hidden;
+}
+.timeRail input {
+  opacity: 0;
+  cursor: pointer;
+  height: 19px;
+  bottom: -5px;
+  margin: 0;
+}
+.timeRail:focus-within .timeTrack {
+  outline: 2px solid #548167;
+  outline-offset: 3px;
+}
+.timeTrack span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  min-width: 3px;
+  background: #236b51;
+}
+.timeTrack .spanB {
+  top: 40%;
+  height: 60%;
+  background: #ac552c;
+}
+.marker {
+  position: absolute;
+  transform: translateX(-50%);
+  top: 1px;
+  min-width: 28px;
+  text-align: center;
+  padding: 0 6px;
+  height: 26px;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 7px;
+  color: #17634b;
+  background: #e0eee4;
+}
+.marker.second {
+  color: #91421f;
+  background: #f7e6da;
+}
+.marker[aria-pressed='true'],
+.stamp[aria-pressed='true'] {
+  background: #216547;
+  color: #fff;
+}
+.marker.second[aria-pressed='true'],
+.stamp.b[aria-pressed='true'] {
+  background: #994b26;
+  color: white;
+}
+.stacked {
+  height: 70px;
+}
+.marker.low {
+  top: 30px;
+}
+.needle {
+  position: absolute;
+  bottom: -3px;
+  transform: translateX(-50%);
+  height: 14px;
+  width: 4px;
+  border-radius: 5px;
+  background: #1f302b;
+  box-shadow: 0 0 0 1px #fff;
+}
+.timeline .ticks {
+  height: 16px;
+  margin-top: 5px;
+}
+.tools {
+  height: 50px;
+}
+.tools .actions button[aria-pressed='true'] {
+  font-weight: 650;
+}
+.cliptitle {
+  margin: 14px 0 11px;
+}
+.under {
+  margin-top: 10px;
+}
+.track {
+  margin-top: 21px;
+}
+.track .hint {
+  margin-top: 14px;
+}
+.nativePair {
+  background: #202322;
+  aspect-ratio: 1.26;
+}
+.nativePair video {
+  object-fit: contain;
+}
+.pairTransport,
+.turnNav,
+.turnNav button,
+.references,
+.scopeLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pairTransport {
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pairTransport .btn {
+  height: 36px;
+  white-space: nowrap;
+}
+.pairTransport input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #17634b;
+}
+.turnNav {
+  gap: 1px;
+}
+.turnNav button {
+  justify-content: center;
+  width: 27px;
+  height: 30px;
+  color: var(--green);
+}
+.turnNav button:first-child svg {
+  transform: rotate(180deg);
+}
+.turnNav button:disabled {
+  opacity: 0.3;
+}
+.references {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.scopeLine {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #265d47;
+  background: #edf5ee;
+  border-radius: 9px;
+  padding: 3px 10px;
+}
+.scopeLine button {
+  font-size: 18px;
+  line-height: 24px;
+  min-width: 24px;
+  text-align: center;
+}
+.suggest {
+  gap: 6px;
+}
+.suggest .chip {
+  padding: 6px 9px;
+}
+@media (max-width: 720px) {
+  .marker {
+    height: 24px;
+  }
+  .tools {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .tools .actions {
+    margin-left: auto;
+  }
+  .timeRail {
+    height: 38px;
+  }
+  .timeRail.stacked {
+    height: 65px;
+  }
+  .pairTransport {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .pairTransport .btn {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .inspector .panelhead {
+    padding: 0 9px;
+  }
+  .inspector .panelhead .x {
+    gap: 3px;
+  }
+  .turnNav button {
+    width: 24px;
+  }
+  .suggest {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .suggest button {
+    flex-shrink: 0;
+  }
+  .scopeLine {
+    font-size: 12px;
+  }
+  .nativePair {
+    aspect-ratio: 1;
+  }
+}

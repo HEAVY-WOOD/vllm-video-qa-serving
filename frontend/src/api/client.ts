@@ -5,7 +5,7 @@ const jsonHeaders = { 'Content-Type': 'application/json' }
 async function parseError(response: Response): Promise<never> {
   let detail = `${response.status} ${response.statusText}`
   try {
-    const body = await response.json() as { detail?: string }
+    const body = (await response.json()) as { detail?: string }
     if (body.detail) detail = body.detail
   } catch {
     // Keep the HTTP status when the server did not return JSON.
@@ -18,7 +18,7 @@ export async function uploadVideo(file: File): Promise<VideoInfo> {
   form.append('file', file)
   const response = await fetch('/v1/videos', { method: 'POST', body: form })
   if (!response.ok) return parseError(response)
-  const data = await response.json() as Omit<VideoInfo, 'preview_url'>
+  const data = (await response.json()) as Omit<VideoInfo, 'preview_url'>
   return { ...data, preview_url: URL.createObjectURL(file) }
 }
 
@@ -48,7 +48,12 @@ export async function* streamTurn(
   const response = await fetch(`/v1/sessions/${sessionId}/turns`, {
     method: 'POST',
     headers: { ...jsonHeaders, Accept: 'text/event-stream' },
-    body: JSON.stringify({ question, max_tokens: maxTokens, stream: true, ...(focusMode === 'auto' ? {} : {focus_mode: focusMode}) }),
+    body: JSON.stringify({
+      question,
+      max_tokens: maxTokens,
+      stream: true,
+      ...(focusMode === 'auto' ? {} : { focus_mode: focusMode }),
+    }),
     signal,
   })
   if (!response.ok) {
@@ -60,27 +65,37 @@ export async function* streamTurn(
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
-  let eventName = ''
+  let completed = false
 
   try {
     while (true) {
       const { value, done } = await reader.read()
-      if (done) break
+      if (done) {
+        completed = true
+        break
+      }
       buffer += decoder.decode(value, { stream: true })
       const parts = buffer.split(/\r?\n\r?\n/)
       buffer = parts.pop() ?? ''
       for (const block of parts) {
+        let eventName = ''
         let data = ''
         for (const line of block.split(/\r?\n/)) {
           if (line.startsWith('event:')) eventName = line.slice(6).trim()
           if (line.startsWith('data:')) data += line.slice(5).trim()
         }
-        if (!eventName || !data) continue
-        yield { type: eventName as StreamEvent['type'], data: JSON.parse(data) } as StreamEvent
-        eventName = ''
+        // SSE comments and future event types must not change the current turn.
+        if (!data || !['meta', 'token', 'metrics', 'error', 'done'].includes(eventName)) continue
+        const payload = JSON.parse(data)
+        if (eventName === 'meta' && payload.session_id !== sessionId)
+          throw new Error('会话标识不匹配，请重试。')
+        if (eventName === 'done') completed = true
+        yield { type: eventName, data: payload } as StreamEvent
       }
     }
   } finally {
+    // Cancel interrupted reads only. The gateway closes completed responses after done.
+    if (!completed) await reader.cancel().catch(() => {})
     reader.releaseLock()
   }
 }

@@ -41,8 +41,15 @@ export type FocusClip = {
 }
 
 export type TurnMetrics = {
+  worker_response_id?: string | null
   request_id?: string | null
   timing?: {
+    admission_wait_ms?: number | null
+    admission_reason?: string | null
+    session_queue_ms?: number | null
+    foreground_queue_ms?: number | null
+    engine_queue_ms?: number | null
+    tpot_ms?: number | null
     ttft_ms?: number | null
     queue_ms?: number | null
     prefill_ms?: number | null
@@ -50,6 +57,12 @@ export type TurnMetrics = {
     total_ms?: number | null
   }
   cache?: {
+    fast_path?: boolean | null
+    predicted_cached_tokens?: number | null
+    prediction_source?: string | null
+    prediction_error_tokens?: number | null
+    predicted_prefill_tokens?: number | null
+    actual_prefill_tokens?: number | null
     prefix_cache_queries?: number | null
     prefix_hit_tokens?: number | null
     prefix_hit_ratio?: number | null
@@ -88,14 +101,17 @@ export type TurnMetrics = {
   }
 }
 
-export type ChatMessage = {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  turnIndex: number
-  createdAt: string
-  status?: 'streaming' | 'complete' | 'error'
+export type Turn = {
+  question: string
+  answer: string
+  mode: FocusMode
+  status: 'streaming' | 'complete' | 'error' | 'stopped'
+  error?: string
   metrics?: TurnMetrics
+  worker?: string
+  requestId?: string
+  turnId?: string
+  submitted?: string
 }
 
 export type StreamEvent =
