@@ -23,6 +23,8 @@ printf 'Project root: %s\nConfig: %s\n\n' "$PROJECT_ROOT" "$CONFIG_FILE"
 
 if [[ -r "$CONFIG_FILE" ]]; then pass "config readable"; else fail "config unreadable: $CONFIG_FILE"; exit 1; fi
 
+CONFIG_FILE="$(realpath "$CONFIG_FILE")"
+cd "$(dirname "$CONFIG_FILE")" || exit 1
 PYTHON_ENV="$(read_yaml_value python_env)"
 MODEL_PATH="$(read_yaml_value path)"
 DATA_ROOT="$(read_yaml_value data_root)"

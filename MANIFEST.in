@@ -1,6 +1,8 @@
 include README.md LICENSE CHANGELOG.md CONTRIBUTING.md pyproject.toml
 recursive-include src *.py *.pyi
-recursive-include configs *.yaml
+include configs/default.yaml configs/example.yaml configs/model-qwen2.5-vl-7b.yaml configs/server91*.yaml
+recursive-exclude configs *.local.yaml
+recursive-include benchmarks *.py
 recursive-include docs *.md
 recursive-include scripts *.py *.sh
 recursive-include tests *.py

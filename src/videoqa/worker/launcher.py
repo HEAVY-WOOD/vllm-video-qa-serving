@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from videoqa.config import data_root_from_config
+
 
 @dataclass(frozen=True)
 class WorkerLaunchConfig:
@@ -30,6 +32,25 @@ class WorkerLaunchConfig:
     enforce_eager: bool = False
     max_model_len: int | None = None
     max_num_seqs: int | None = None
+    enable_chunked_prefill: bool | None = None
+    max_num_batched_tokens: int | None = None
+    per_request_metrics: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.per_request_metrics) is not bool or (
+            self.enable_chunked_prefill is not None and type(self.enable_chunked_prefill) is not bool
+        ):
+            raise ValueError("worker feature flags must be booleans")
+        if self.max_num_seqs is not None and (
+            type(self.max_num_seqs) is not int or self.max_num_seqs < 1
+        ):
+            raise ValueError("invalid max_num_seqs")
+        budget = self.max_num_batched_tokens
+        if budget is not None:
+            if type(budget) is not int or budget < (self.max_num_seqs or 1):
+                raise ValueError("invalid max_num_batched_tokens")
+            if self.enable_chunked_prefill is False and budget < (self.max_model_len or 1):
+                raise ValueError("without chunked prefill, budget must cover max_model_len")
 
     @classmethod
     def from_server_config(
@@ -46,7 +67,7 @@ class WorkerLaunchConfig:
         model_path = str(worker.get("model_path") or model.get("path") or "")
         if not model_path:
             raise ValueError("model.path is required")
-        data_root = Path(runtime.get("data_root", "/tmp/videoqa-data"))
+        data_root = data_root_from_config(config) if runtime.get("data_root") else Path("/tmp/videoqa-data")
         return cls(
             worker_id=worker_id,
             gpu=str(worker.get("gpu", "")),
@@ -84,11 +105,10 @@ class WorkerLaunchConfig:
                 if worker.get("max_model_len") is not None
                 else None
             ),
-            max_num_seqs=(
-                int(worker["max_num_seqs"])
-                if worker.get("max_num_seqs") is not None
-                else None
-            ),
+            enable_chunked_prefill=worker.get("enable_chunked_prefill"),
+            max_num_batched_tokens=worker.get("max_num_batched_tokens"),
+            per_request_metrics=worker.get("per_request_metrics", False),
+            max_num_seqs=worker.get("max_num_seqs"),
         )
 
     def command(self) -> list[str]:
@@ -121,6 +141,13 @@ class WorkerLaunchConfig:
             command.extend(["--max-model-len", str(self.max_model_len)])
         if self.max_num_seqs is not None:
             command.extend(["--max-num-seqs", str(self.max_num_seqs)])
+        if self.enable_chunked_prefill is not None:
+            command.append("--enable-chunked-prefill" if self.enable_chunked_prefill
+                           else "--no-enable-chunked-prefill")
+        if self.max_num_batched_tokens is not None:
+            command.extend(["--max-num-batched-tokens", str(self.max_num_batched_tokens)])
+        if self.per_request_metrics:
+            command.extend(["--enable-prompt-tokens-details", "--enable-per-request-metrics"])
         return command
 
     def environment(self) -> dict[str, str]:

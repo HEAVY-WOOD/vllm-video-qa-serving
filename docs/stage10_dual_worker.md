@@ -86,7 +86,6 @@ GET /readyz -> 200, ready_workers=worker-0
 ## 复现
 
 ```bash
-cd /home/yaofuming/DEV/vllm-video-qa-serving
 VIDEOQA_CONFIG=$PWD/configs/server91-real-dual.yaml \
   ./scripts/run_gateway.sh
 

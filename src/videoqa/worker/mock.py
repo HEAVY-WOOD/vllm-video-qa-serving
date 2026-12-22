@@ -9,6 +9,7 @@ from typing import AsyncIterator
 
 from videoqa.api.schemas import (
     CacheMetrics,
+    ContextBudgetMetrics,
     TimingMetrics,
     TurnMetrics,
     UsageMetrics,
@@ -86,12 +87,20 @@ class MockWorker:
             f"{question}"
         )
         completion_tokens = len(text.split())
+        prompt_tokens = 32 + len(question.split())
         metrics = TurnMetrics(
             request_id=f"{session_id}:{turn_id}",
             usage=UsageMetrics(
-                prompt_tokens=32 + len(question.split()),
+                prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 video_tokens=None,
+            ),
+            context=ContextBudgetMetrics(
+                prompt_tokens=prompt_tokens,
+                estimated_prompt_tokens=prompt_tokens,
+                max_tokens=max_tokens,
+                remaining_tokens=max(0, 8192 - prompt_tokens - max_tokens),
+                protected_video=include_video,
             ),
             cache=CacheMetrics(attribution="mock"),
             timing=TimingMetrics(

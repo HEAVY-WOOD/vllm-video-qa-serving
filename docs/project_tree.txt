@@ -7,8 +7,14 @@ vllm-video-qa-serving/
   MANIFEST.in
   Makefile
   README.md
+  benchmarks/__init__.py
+  benchmarks/run_unified_eval.py
+  configs/default.yaml
   configs/example.yaml
   configs/model-qwen2.5-vl-7b.yaml
+  configs/server91-batching.yaml
+  configs/server91-cache-aware.yaml
+  configs/server91-decode-aware.yaml
   configs/server91-real-dual.yaml
   configs/server91-real-single.yaml
   configs/server91.yaml
@@ -17,6 +23,8 @@ vllm-video-qa-serving/
   data/videos/.gitkeep
   docs/api.md
   docs/architecture.md
+  docs/benchmark_eval.md
+  docs/cache_replay.md
   docs/project_tree.txt
   docs/release_checklist.md
   docs/stage10_dual_worker.md
@@ -26,6 +34,24 @@ vllm-video-qa-serving/
   docs/stage8_e2e.md
   docs/stage9_streaming.md
   docs/worker_protocol.md
+  frontend/.env.example
+  frontend/.gitignore
+  frontend/README.md
+  frontend/index.html
+  frontend/package-lock.json
+  frontend/package.json
+  frontend/src/App.tsx
+  frontend/src/api/client.test.ts
+  frontend/src/api/client.ts
+  frontend/src/api/mock.ts
+  frontend/src/api/types.ts
+  frontend/src/main.tsx
+  frontend/src/styles.css
+  frontend/src/vite-env.d.ts
+  frontend/tsconfig.app.json
+  frontend/tsconfig.json
+  frontend/tsconfig.node.json
+  frontend/vite.config.ts
   pyproject.toml
   scripts/final_e2e_acceptance.py
   scripts/preflight_91.sh
@@ -39,14 +65,22 @@ vllm-video-qa-serving/
   src/videoqa/api/routes.py
   src/videoqa/api/schemas.py
   src/videoqa/config.py
+  src/videoqa/context_budget.py
   src/videoqa/errors.py
   src/videoqa/gateway/__init__.py
+  src/videoqa/gateway/admission.py
+  src/videoqa/gateway/comparison.py
+  src/videoqa/gateway/prefill_policy.py
+  src/videoqa/gateway/prefix.py
   src/videoqa/gateway/session_registry.py
   src/videoqa/observability/__init__.py
   src/videoqa/observability/metrics.py
   src/videoqa/py.typed
   src/videoqa/video/__init__.py
+  src/videoqa/video/focus.py
+  src/videoqa/video/memory.py
   src/videoqa/video/probe.py
+  src/videoqa/video/sampling.py
   src/videoqa/video/storage.py
   src/videoqa/worker/README.md
   src/videoqa/worker/__init__.py
@@ -56,10 +90,23 @@ vllm-video-qa-serving/
   src/videoqa/worker/mock.py
   src/videoqa/worker/protocol.py
   src/videoqa/worker/runtime.py
+  tests/integration/test_cache_admission.py
+  tests/integration/test_continuous_batching.py
+  tests/integration/test_decode_admission.py
   tests/integration/test_gateway.py
   tests/integration/test_real_worker_routing.py
+  tests/integration/test_sampling_route.py
   tests/integration/test_session_sse.py
   tests/integration/test_worker_adapter.py
   tests/integration/test_worker_sse.py
+  tests/regression/test_default_config.py
   tests/regression/test_stage11_dual_worker.py
+  tests/unit/test_benchmark_eval.py
+  tests/unit/test_clip_memory.py
+  tests/unit/test_comparison_prefix.py
+  tests/unit/test_context_budget.py
+  tests/unit/test_portable_config.py
+  tests/unit/test_prefill_policy.py
   tests/unit/test_schema_import.py
+  tests/unit/test_video_focus.py
+  tests/unit/test_video_sampling.py

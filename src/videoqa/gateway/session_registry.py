@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -15,6 +16,8 @@ class SessionState:
     video_id: str
     model: str
     worker_id: str
+    focus_windows: list[tuple[int, int]] = field(default_factory=list)
+    focus_active: bool = False
     turn_count: int = 0
     last_request_at: datetime | None = None
     status: str = "active"
@@ -24,6 +27,7 @@ class SessionState:
     error_count: int = 0
     recovery_count: int = 0
     cancelled_count: int = 0
+    turn_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
 class SessionNotFound(KeyError):
@@ -87,15 +91,20 @@ class SessionRegistry:
         question: str | None = None,
         answer: str | None = None,
         user_content: WorkerContent | None = None,
+        history_base: list[WorkerMessage] | None = None,
+        focus_windows: list[tuple[int, int]] | None = None,
     ) -> None:
         session = self.get(session_id)
         session.status = "active"
         session.last_error = None
         if question is not None and answer is not None:
+            if history_base is not None:
+                session.history = list(history_base)
             session.history.extend(
                 [
                     WorkerMessage(
                         role="user",
+                        focus_windows=focus_windows or [],
                         content=user_content if user_content is not None else question,
                     ),
                     WorkerMessage(role="assistant", content=answer),
