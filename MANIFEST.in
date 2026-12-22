@@ -1,9 +1,18 @@
 include README.md LICENSE CHANGELOG.md CONTRIBUTING.md pyproject.toml
-recursive-include src *.py *.pyi
-include configs/default.yaml configs/example.yaml configs/model-qwen2.5-vl-7b.yaml configs/server91*.yaml
-recursive-exclude configs *.local.yaml
+recursive-include src *.py *.md
+include Makefile
+include configs/default.yaml configs/example.yaml configs/model-qwen2.5-vl-7b.yaml
+include configs/server91.yaml configs/server91-batching.yaml configs/server91-cache-aware.yaml
+include configs/server91-decode-aware.yaml configs/server91-real-dual.yaml configs/server91-real-single.yaml
 recursive-include benchmarks *.py
 recursive-include docs *.md
+include docs/project_tree.txt
+include docs/media/framewise/orbit.mp4 docs/media/framewise/framewise.mp4 docs/media/framewise/preview.gif
+include docs/media/framewise/welcome.png docs/media/framewise/workspace.png
+include docs/media/framewise/compare.png docs/media/framewise/inspector.png
+include frontend/README.md frontend/index.html frontend/package*.json frontend/tsconfig*.json frontend/vite.config.ts frontend/.env.example
+recursive-include frontend/src *.ts *.tsx *.css *.svg *.png
+recursive-include frontend/tests *.mjs
 recursive-include scripts *.py *.sh
 recursive-include tests *.py
 prune data/logs

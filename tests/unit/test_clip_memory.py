@@ -299,3 +299,32 @@ def test_unused_previews_yield_to_demand(fake_media, capacity):
 def test_invalid_prefetch_mode():
     with pytest.raises(ValueError, match="comparison_prefetch"):
         ClipCache(4, "unknown")
+
+
+def test_local_question_follows_frames_and_replays_without_copying_media():
+    clip = FocusClip(path="/clip", start_ms=A[0], end_ms=A[1])
+    args = dict(video_path="/g", include_video=False, focus=[clip])
+    question = "这里看见什么？"
+    initial = build_chat_messages([], question=question, **args)
+    parts = initial[0]["content"]
+    assert [p["type"] for p in parts].count("video_url") == 1
+    assert next(i for i, p in enumerate(parts) if p["type"] == "video_url") < next(
+        i for i, p in enumerate(parts) if question in p.get("text", "")
+    )
+    history = [WorkerMessage(role="user", content=question, focus_windows=[A]),
+               WorkerMessage(role="assistant", content="手套")]
+    repeat = build_chat_messages(history, question="什么颜色？", **args)
+    assert repeat[0] == initial[0]
+    assert "/clip" not in str(repeat[-1]) and "/clip" not in str(history)
+
+
+def test_pair_labels_follow_request_order_not_clock_order():
+    later, earlier = sorted([A, B], reverse=True)
+    pair = [FocusClip(path=f"/{i}", start_ms=start, end_ms=end)
+            for i, (start, end) in enumerate((later, earlier))]
+    parts = build_chat_messages([], question="比较这两段", video_path="/g",
+                                include_video=False, focus=pair)[0]["content"]
+    for i, letter in enumerate("AB"):
+        label = next(j for j, part in enumerate(parts) if f"片段{letter}" in part.get("text", ""))
+        assert parts[label+1]["video_url"]["url"] == f"file:///{i}"
+        assert f"{pair[i].start_ms / 1000:g} 到 {pair[i].end_ms / 1000:g} 秒" in parts[label]["text"]

@@ -1,24 +1,27 @@
 {
   "name": "vllm-video-qa-frontend",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:interaction": "node tests/interaction.mjs",
+    "test:real": "node tests/real.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.3.1",
-    "vite": "8.4.4",
-    "typescript": "7.1.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   },
   "devDependencies": {
     "@types/react": "19.3.4",
-    "@types/react-dom": "19.3.0"
+    "@types/react-dom": "19.3.0",
+    "playwright-core": "1.66.1"
   }
 }

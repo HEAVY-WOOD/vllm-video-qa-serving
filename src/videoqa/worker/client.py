@@ -60,15 +60,20 @@ def build_chat_messages(
     # Keep the global video in place. Move only the anchored question, including
     # when that anchor is reconstructed from history on a subsequent comparison.
     tail = []
-    if pair_first and len(clips) == 2:
+    # Put a text-only local question immediately after its evidence, including
+    # when replaying the same anchor. Keep the global first-turn prefix intact.
+    if (pair_first and len(clips) == 2) or (
+        len(clips) == 1 and all(part["type"] == "text" for part in parts)
+    ):
         tail = [part for part in parts if part["type"] == "text"]
         parts = [part for part in parts if part["type"] != "text"]
     for number, clip in enumerate(clips, 1):
         span = f"{clip.start_ms / 1000:g} 到 {clip.end_ms / 1000:g} 秒"
         if len(clips) == 1:
-            label = f"下面是从原片 {span}提取的局部视频。请只依据这段局部画面回答上面的问题。"
+            label = f"原片 {span}的局部视频："
         else:
-            label = f"第{number}段（原片 {span}），按提问顺序编号。"
+            slot = "A" if number == 1 else "B"
+            label = f"片段{slot}（第{number}段，原片 {span}），按提问顺序编号。"
             # Only reference an answer if it belongs to this exact interval and
             # survived context trimming. Never write derived text back to history.
             for j in range(len(history) - 2, -1, -1):
@@ -91,9 +96,20 @@ def build_chat_messages(
             messages[anchor]["content"] = parts
             return messages
     if len(clips) == 2:
-        parts.append({"type": "text", "text": "只根据上述两段局部画面及对应的对话记录，按提问顺序简短作答。若问题要求比较，请明确给出结论。"})
+        instruction = (
+            "根据刚才两段视频回答问题。比较时用一句话说明A和B最明显的视觉差异。"
+            "以画面为准，不要照抄此前回答，不要推测两段之间发生了什么。"
+        )
+    else:
+        instruction = (
+            "只依据最后一段局部视频回答本轮问题。不要根据全片主题推测，"
+            "看不清的细节请说明无法确认。"
+        )
+    parts.append({"type": "text", "text": instruction})
     if tail:
         parts.extend([dict(part, text="\n" + part["text"]) for part in tail])
+    if len(clips) == 1:
+        parts.append({"type": "text", "text": "\n回答时请指出画面中具体可见的颜色、位置或动作作为依据。"})
     messages[anchor]["content"] = parts
     if anchor < len(history):
         content.append({"type": "text", "text": "\n请依据刚才提供的局部画面回答。"})

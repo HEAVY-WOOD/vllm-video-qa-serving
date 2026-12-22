@@ -1,39 +1,54 @@
-# GitHub 发布前检查清单
+# Framewise v0.3.0 发布前检查清单
 
-## 代码和测试
+**状态为候选版，尚未发布。** 下列记录针对基于 `3221ad0` 的本地工作区。合并前要用最终提交重新确认 CI。修改源码、依赖、演示素材或打包规则后，重跑对应检查。
 
-- [x] `src/`、`tests/`、`scripts/` 已纳入发布范围。
-- [x] Python 3.10、3.11、3.12 的 GitHub Actions workflow 已配置。
-- [x] Python 编译检查通过。
-- [x] 标准库 regression suite 通过。
-- [x] wheel 构建通过。
-- [x] 真实模型不在 CI 中自动加载。
+[更新记录](../CHANGELOG.md) · [素材来源](media-sources.md) · [操作演示](demo.md) · [候选目录](project_tree.txt)
 
-## 服务验收
+## 代码与素材审查
 
-- [x] worker-0 `/health` 返回 200。
-- [x] worker-1 `/health` 返回 200。
-- [x] gateway `/readyz` 列出两个 ready worker。
-- [x] 视频上传和 ffprobe 元数据探测通过。
-- [x] 两轮 SSE 问答通过。
-- [x] 同一 session 的 worker affinity 通过。
-- [x] prefix cache 和 multimodal cache 指标出现在 SSE metrics 事件。
-- [x] 四路并发请求全部成功。
-- [x] worker-1 故障后 session spillover 到 worker-0。
-- [x] worker-1 恢复后双 worker readiness 恢复。
+- [x] 追溯早期剪辑到 NASA STS-125 任务。未确认涉及人物的产品展示许可，已排除旧画面和所有衍生展示文件。新样片使用程序生成的行星动画。
+- [x] 用新样片重新录制真实问答。核对 4 张截图、12 秒 GIF、39.55 秒录屏和 36 秒输入 MP4，更新首页、时间点、复测参数和实测数据。
+- [x] 检查 SSE 事件边界和请求归属。未知事件不改变轮次，跨会话或重复元信息触发错误，中断释放读取器，正常完成保留浏览器响应。
+- [x] 核对全片前缀、局部画面与问题顺序、历史回看及 A/B 映射。双片段在页面隐藏或卸载时暂停，避免后台继续播放。
+- [x] 查看候选文件列表并检查常见令牌、私钥标记、开发机路径、旧片摘要和冲突标记。排除推理日志、上传目录、运行报告和本机配置。模式扫描无法保证发现所有秘密。
 
-## 发布卫生
+## 自动化回归与实机验收
 
-- [x] 运行日志、视频样本、metadata 和构建目录被 `.gitignore` 排除。
-- [x] 未发现私钥、访问令牌或密码文件。
-- [x] README 包含安装、启动、验收和停止命令。
-- [x] 架构图和阶段报告已更新。
-- [ ] 配置远程 GitHub `origin`。
-- [ ] 推送 commit 和 tag。
-- [ ] 创建 GitHub Release 并填写真实仓库地址。
+| 环境 | 实际结果 |
+| --- | --- |
+| Python 3.10.20、3.11.14、3.12.16 | 各完成编译检查、3 项 unittest 回归和 193 项 pytest，全部通过。3 项回归已包含在 pytest 中。 |
+| Node 22.24.0、npm 10.9.9 | 独立目录按锁文件离线安装，27 项单测、TypeScript 和真实网关模式生产构建通过。 |
+| Chrome 与 FFmpeg | 4 组交互回归通过，覆盖响应式布局、历史比较、播放边界、模拟页面隐藏、SSE 中断与重试。 |
+| Qwen2.5-VL-7B-Instruct、双 RTX 3090 | 两个 worker 均就绪。正序与逆序各 6 轮，分别绑定 worker-0、worker-1，检查了播放器联动、历史追问与逐轮 SSE 指标。另录制 4 轮演示。 |
 
-## 已知限制
+在具备 [运行依赖](operations.md) 的仓库根目录执行下列检查。每个 Python 版本使用独立环境。浏览器测试依赖支持 H.264 的 Chrome 及带 libx264 的 FFmpeg。
 
-- 91 服务器环境没有 pytest，在线回归使用标准库 `unittest`。
-- APC 指标采用 worker Prometheus counter 前后差值，在每 worker 并发为 1 时近似请求归因。
-- 两个 vLLM worker 不共享 KV cache 或 multimodal encoder cache。
+```bash
+python -m pip install -e '.[test]'
+python -m compileall -q src scripts tests benchmarks
+python -m unittest discover -s tests/regression -p 'test_*.py'
+python -m pytest -q tests
+(cd frontend && npm ci && npm test && VITE_USE_MOCK=false npm run build && npm run test:interaction)
+git diff --check
+```
+
+实机复测按[六轮验收步骤](demo.md#用自己的视频复测)执行，再交换两个时间及对应问题重跑。仅在有权使用 GPU 和上传视频的环境中执行。
+
+## 本地发布预检
+
+- [x] Python 包、网关 OpenAPI、前端包和锁文件均为 `0.3.0`。按工作流规则从 CHANGELOG 的 `## 0.3.0` 提取到 5 条发布说明。
+- [x] 从候选文件构建 sdist，解包后重建 wheel 并隔离安装。源码包包含前端源码、锁文件和演示文件。wheel 仅含 Python 包及元数据，部署工作台仍需单独构建前端。
+- [x] 检查本版文档的相对路径、锚点、Shell 代码块语法及演示媒体解码。旧阶段报告仅作历史记录。
+
+## 限制与后续验证
+
+- Python 3.11 和 3.12 各出现一次 Starlette TestClient 关于 httpx 的弃用警告。后续升级测试客户端时复测，当前没有屏蔽警告。
+- 真实验收使用短样片和已预热的两张卡。APC 为单并发 worker 的计数差分估算。未重新做长视频性能压测、故障注入或回答准确率评测。
+- 真实模式会把原片留在服务器。网关没有内置身份认证，默认只在本机或受控环境使用。
+
+## 发布时再完成
+
+- [ ] 复核最终暂存差异和作者邮箱，确认新增源码、测试、文档及演示文件齐全，未带入私有备份或运行数据。
+- [ ] 经授权后提交和推送分支，核对 GitHub Actions 的 Python 3.10、3.11、3.12 和 frontend 四项检查，确认合入默认分支后的提交。
+- [ ] 经授权后在通过检查的提交上创建并推送 `v0.3.0` 标签。现有 [CI 工作流](../.github/workflows/ci.yml) 会在标签测试成功后自动创建 Release。
+- [ ] 核对 Release 正文、首页动图、样片下载、标签下的文档链接和全新克隆的快速启动流程。
