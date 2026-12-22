@@ -34,8 +34,7 @@ GitHub Actions 在 Python 3.10、3.11 和 3.12 上执行以下步骤：
 执行命令：
 
 ```bash
-cd /home/yaofuming/DEV/vllm-video-qa-serving
-/home/yaofuming/DEV/learn-agent-cache-routing/.venv/bin/python \
+python3 \
   scripts/final_e2e_acceptance.py \
   --base-url http://127.0.0.1:8000 \
   --video data/videos/stage7_smoke_red.mp4 \

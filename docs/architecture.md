@@ -1,32 +1,40 @@
-# Architecture
+# 视频问答请求路径
 
 ```mermaid
-flowchart LR
-    C[Client\nHTTP + SSE] --> G[Gateway\nFastAPI :8000]
-    G --> U[VideoStorage\nffprobe metadata]
-    G --> S[SessionRegistry\nround-robin create\naffinity on turns]
-    G --> H[HealthMonitor\n/health polling]
-    G --> Q[Per-worker semaphore\nmax_concurrent_requests_per_worker]
-    Q --> W0[RealVLLMWorker\nworker-0]
-    Q --> W1[RealVLLMWorker\nworker-1]
-    W0 --> V0[vLLM OpenAI API\n:8101 / GPU0]
-    W1 --> V1[vLLM OpenAI API\n:8102 / GPU1]
-    V0 --> M0[Qwen2.5-VL-7B\nPrefix + MM cache]
-    V1 --> M1[Qwen2.5-VL-7B\nPrefix + MM cache]
-    V0 -. metrics counter delta .-> O[APC / MM cache observation\nPrometheus + SSE metrics]
-    V1 -. metrics counter delta .-> O
-    H -. unhealthy assigned worker .-> S
-    S -. bounded spillover .-> W0
-    S -. bounded spillover .-> W1
+flowchart TD
+    UI[React console] --> API[FastAPI gateway]
+    E[Benchmark client] --> API
+    API -->|Upload| V[Original video and ffprobe metadata]
+    API -->|Turn| S[Session lock and worker affinity]
+    H[Worker health] --> S
+    S --> Q[Worker concurrency slots]
+    Q --> B[Visual budget and clip selection]
+    V --> B
+    B --> T[Token count and history trimming]
+    B -.-> P[Optional comparison prefill]
+    T --> A[Continuous or protected admission]
+    A --> W[OpenAI-compatible adapter]
+    P -.-> W
+    W --> X[Worker 0 with local KV cache]
+    W --> Y[Optional worker 1 with local KV cache]
+    W --> O[Token deltas and request metrics]
+    O -->|SSE| UI
+    O -->|SSE| E
+    API --> M[Prometheus metrics]
 ```
 
-## Request path
+## 从视频上传到追问
 
-1. The client uploads a video. The gateway stores it and runs `ffprobe`.
-2. Session creation assigns a worker in round-robin order.
-3. Each turn polls health and keeps the session's worker affinity while that worker is healthy.
-4. If the assigned worker is unavailable, the registry reassigns the session once to another ready worker.
-5. The adapter sends an OpenAI-compatible request to vLLM and forwards token deltas as SSE.
-6. The adapter samples the selected worker's Prometheus counters before and after the request and reports the delta with an explicit attribution label.
+1. 上传时保留原片并读取元数据。启用视觉预算后，采样器生成适合模型窗口的全局视频。前端利用本地原片跳转时间。
+2. 新会话轮询分配 worker。同一会话的问答串行处理，其他会话共享 worker 的并发槽。健康检查发现异常时，允许切换的配置会尝试另一个就绪 worker。
+3. 首轮消息保留视频，后续文本追问沿用历史。时间定位从原片提取局部片段。用户可复用最近片段或比较两个窗口。上下文预算同时考虑视频、对话和输出空间。
+4. 可选后台任务提前准备比较片段和 KV 前缀。分段预计算允许网关在前台请求到达后放弃后续阶段，已经提交的计算由引擎调度。
+5. 网关根据准入策略决定何时提交请求。vLLM 负责真正的批处理和缓存匹配。响应经 SSE 返回，包含会话信息、增量文本和指标。
 
-The two vLLM processes do not share KV cache or multimodal encoder cache. A failover therefore trades availability for cache locality and may require re-warming.
+## 运行边界
+
+- 会话、槽位和预测状态保存在单个网关进程中。多个网关实例需要独立协调。两个 worker 的 KV 与多模态缓存彼此独立，切换可能需要重新预热。
+- 并发模式按请求读取 vLLM 原生指标，缺失值保留为空。单槽计数器差分只适用于独占 worker。网关预测值单独记录。
+- 默认 mock 模式用于验证 HTTP 和 SSE 协议。真实视频采样和推理需要 real 配置、FFmpeg 及已运行的模型服务。
+
+参阅 [API](api.md)、[准入参数与观测](worker_protocol.md)及[实机回放](cache_replay.md)。

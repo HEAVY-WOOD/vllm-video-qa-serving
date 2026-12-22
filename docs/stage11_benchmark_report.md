@@ -100,7 +100,7 @@ attribution=worker_counter_delta_single_concurrency
 回归入口：
 
 ```bash
-PYTHON=/home/yaofuming/DEV/learn-agent-cache-routing/.venv/bin/python \
+PYTHON=python3 \
   ./scripts/run_regression.sh
 ```
 
