@@ -191,7 +191,7 @@ def create_app(
         lifespan=lifespan,
         title="vLLM Video QA Serving",
         version=__version__,
-        description="Stage-6 gateway with configurable mock or real worker mode.",
+        description="Framewise video QA gateway with mock and vLLM workers.",
     )
     app.state.config = config
     app.state.clip_cache = clip_cache

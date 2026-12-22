@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Try Framewise in a light, responsive workspace with a built-in pottery example or upload an MP4 to a real vLLM gateway.
+- Jump from answers to the timeline, loop a selection, replay a historical comparison and play two clips in sync. Playback pauses when the tab is hidden.
+- Ask follow-ups about a selected moment or return to the full video. Keep local visual evidence next to its question and label A/B clips in request order.
+- Inspect each turn's latency, input budget, clip preparation and prefix cache estimates. Ignore unknown SSE events and reject mismatched session metadata.
+- Reproduce the walkthrough with an original 36-second animation, a real inference recording and browser checks for simulated and live sessions. See [the demo](https://github.com/HEAVY-WOOD/vllm-video-qa-serving/blob/v0.3.0/docs/demo.md).
+
 ## 0.2.0
 
 - Upload a video, jump to timestamps and compare two recent clips in the React console.

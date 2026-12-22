@@ -25,6 +25,16 @@ vllm-video-qa-serving/
   docs/architecture.md
   docs/benchmark_eval.md
   docs/cache_replay.md
+  docs/demo.md
+  docs/media-sources.md
+  docs/media/framewise/compare.png
+  docs/media/framewise/framewise.mp4
+  docs/media/framewise/inspector.png
+  docs/media/framewise/orbit.mp4
+  docs/media/framewise/preview.gif
+  docs/media/framewise/welcome.png
+  docs/media/framewise/workspace.png
+  docs/operations.md
   docs/project_tree.txt
   docs/release_checklist.md
   docs/stage10_dual_worker.md
@@ -45,9 +55,24 @@ vllm-video-qa-serving/
   frontend/src/api/client.ts
   frontend/src/api/mock.ts
   frontend/src/api/types.ts
+  frontend/src/assets/clay.png
+  frontend/src/assets/mark.svg
+  frontend/src/assets/upload.svg
+  frontend/src/components/Comparison.tsx
+  frontend/src/components/Conversation.tsx
+  frontend/src/components/Icon.tsx
+  frontend/src/components/Inspector.tsx
+  frontend/src/components/Timeline.tsx
+  frontend/src/components/VideoPanel.tsx
+  frontend/src/components/Welcome.tsx
+  frontend/src/interaction.css
   frontend/src/main.tsx
   frontend/src/styles.css
+  frontend/src/turns.test.ts
+  frontend/src/turns.ts
   frontend/src/vite-env.d.ts
+  frontend/tests/interaction.mjs
+  frontend/tests/real.mjs
   frontend/tsconfig.app.json
   frontend/tsconfig.json
   frontend/tsconfig.node.json
