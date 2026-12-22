@@ -21,6 +21,7 @@ class WorkerHealthState:
 class WorkerHealthMonitor:
     def __init__(self, workers: dict[str, object]) -> None:
         self.workers = workers
+        self.on_unavailable = {}
         self.states: dict[str, WorkerHealthState] = {}
 
     async def poll_once(self) -> dict[str, WorkerHealthState]:
@@ -35,6 +36,8 @@ class WorkerHealthMonitor:
                     detail=f"{type(exc).__name__}: {exc}",
                 )
             worker.ready = result.status == "ok"
+            if not worker.ready and worker_id in self.on_unavailable:
+                self.on_unavailable[worker_id]()
             self.states[worker_id] = WorkerHealthState(
                 worker_id=worker_id,
                 status=result.status,

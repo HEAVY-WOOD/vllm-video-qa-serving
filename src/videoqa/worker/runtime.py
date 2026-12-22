@@ -19,6 +19,7 @@ from videoqa.worker.client import (
 )
 from videoqa.worker.launcher import WorkerLaunchConfig
 from videoqa.worker.protocol import (
+    FocusInput,
     WorkerGenerateRequest,
     WorkerHealthResponse,
     WorkerMessage,
@@ -33,6 +34,7 @@ def _observation_metrics(
     before: dict[str, float],
     after: dict[str, float],
     usage: WorkerUsage,
+    legacy: bool,
 ) -> TurnMetrics:
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     prefix_queries = max(
@@ -55,8 +57,16 @@ def _observation_metrics(
         after.get("vllm:mm_cache_hits_total", 0.0)
         - before.get("vllm:mm_cache_hits_total", 0.0),
     )
+    native = usage.cached_tokens is not None and bool(usage.prompt_tokens)
+    if native:
+        prefix_queries, prefix_hits = usage.prompt_tokens, usage.cached_tokens
+    elif not legacy:
+        prefix_queries = prefix_hits = 0
+    if not legacy:
+        mm_queries = mm_hits = 0
     return TurnMetrics(
         request_id=request_id,
+        worker_response_id=usage.response_id,
         usage=UsageMetrics(
             prompt_tokens=usage.prompt_tokens,
             completion_tokens=usage.completion_tokens,
@@ -77,12 +87,14 @@ def _observation_metrics(
                 if mm_queries > 0
                 else None
             ),
-            attribution="worker_counter_delta_single_concurrency",
+            attribution=("vllm_request_usage" if native else
+                         "worker_counter_delta_single_concurrency" if legacy else "unavailable"),
         ),
         timing=TimingMetrics(
             queue_ms=0.0,
-            prefill_ms=elapsed_ms,
-            decode_ms=0.0,
+            engine_queue_ms=usage.engine_queue_ms,
+            prefill_ms=usage.engine_prefill_ms,
+            decode_ms=usage.engine_decode_ms,
             total_ms=elapsed_ms,
         ),
     )
@@ -108,7 +120,7 @@ class RealStreamGeneration:
 
     async def tokens(self, delay_seconds: float = 0.0) -> AsyncIterator[str]:
         self._started = time.perf_counter()
-        before = await self.worker.client.metrics_snapshot()
+        before = await self.worker.legacy_snapshot()
         usage = WorkerUsage()
         chunks: list[str] = []
         async for chunk in self.worker.client.stream_generate(self.request):
@@ -120,13 +132,14 @@ class RealStreamGeneration:
                     await asyncio.sleep(delay_seconds)
                 yield chunk.text
         self.text = "".join(chunks)
-        after = await self.worker.client.metrics_snapshot()
+        after = await self.worker.legacy_snapshot()
         self.metrics = _observation_metrics(
             request_id=self.request.request_id,
             started=self._started,
             before=before,
             after=after,
             usage=usage,
+            legacy=self.worker.legacy,
         )
 
 
@@ -154,17 +167,38 @@ class RealVLLMWorker:
         self.max_concurrency = max_concurrency
         self._slots = asyncio.Semaphore(max_concurrency)
         self.active_requests = 0
+        self.foreground_epoch = 0
+        self.waiting_foreground = 0
+        self.legacy = (max_concurrency == 1 and not getattr(spec, "per_request_metrics", False)
+                       and (getattr(spec, "max_num_seqs", 1) or 1) == 1)
+
+    async def legacy_snapshot(self) -> dict[str, float]:
+        # Shared counters cannot be assigned to individual overlapping requests.
+        return await self.client.metrics_snapshot() if self.legacy else {}
 
     async def health_check(self) -> WorkerHealthResponse:
         result = await self.client.health_check()
         self.ready = result.status == "ok"
         return result
 
-    async def acquire(self) -> float:
+    async def acquire(self, *, background: bool = False) -> float:
+        # Remember arrivals even if a waiter is cancelled or finishes during tokenization.
+        if not background:
+            self.foreground_epoch += 1
         started = time.perf_counter()
-        await self._slots.acquire()
+        if not background:
+            self.waiting_foreground += 1
+        try:
+            await self._slots.acquire()
+        finally:
+            if not background:
+                self.waiting_foreground -= 1
         self.active_requests += 1
         return time.perf_counter() - started
+
+    def idle_for_prefill(self) -> bool:
+        return (self.ready and self.spec.enable_prefix_caching and not self.active_requests
+                and not self.waiting_foreground and not self._slots.locked())
 
     def release(self) -> None:
         if self.active_requests > 0:
@@ -184,6 +218,8 @@ class RealVLLMWorker:
         include_video: bool,
         history: list[WorkerMessage] | None,
         stream: bool,
+        focus: FocusInput | None = None,
+        pair_first: bool = False,
     ) -> WorkerGenerateRequest:
         return WorkerGenerateRequest(
             request_id=f"{session_id}:{turn_id}",
@@ -197,6 +233,8 @@ class RealVLLMWorker:
             max_tokens=max_tokens,
             temperature=temperature,
             stream=stream,
+            focus=focus,
+            pair_first=pair_first,
         )
 
     async def generate(
@@ -216,7 +254,7 @@ class RealVLLMWorker:
         if not video_path:
             raise ValueError("video_path is required for a real worker")
         started = time.perf_counter()
-        before = await self.client.metrics_snapshot()
+        before = await self.legacy_snapshot()
         response = await self.client.generate(
             self._request(
                 session_id=session_id,
@@ -231,7 +269,7 @@ class RealVLLMWorker:
                 stream=False,
             )
         )
-        after = await self.client.metrics_snapshot()
+        after = await self.legacy_snapshot()
         return RealGeneration(
             text=response.text,
             metrics=_observation_metrics(
@@ -240,6 +278,7 @@ class RealVLLMWorker:
                 before=before,
                 after=after,
                 usage=response.usage,
+                legacy=self.legacy,
             ),
         )
 
@@ -256,6 +295,8 @@ class RealVLLMWorker:
         temperature: float = 0.1,
         include_video: bool = True,
         history: list[WorkerMessage] | None = None,
+        focus: FocusInput | None = None,
+        pair_first: bool = False,
     ) -> RealStreamGeneration:
         if not video_path:
             raise ValueError("video_path is required for a real worker")
@@ -272,6 +313,8 @@ class RealVLLMWorker:
                 include_video=include_video,
                 history=history,
                 stream=True,
+                focus=focus,
+                pair_first=pair_first,
             ),
         )
 
