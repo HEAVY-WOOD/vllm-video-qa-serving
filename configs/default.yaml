@@ -21,3 +21,8 @@ routing:
   session_affinity: true
   spillover_on_unhealthy_worker: true
   max_concurrent_requests_per_worker: 1
+
+context:
+  max_model_len: 8192
+  video_token_reserve: 2048
+  safety_margin_tokens: 128

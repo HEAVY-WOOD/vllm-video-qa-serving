@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -67,7 +68,7 @@ class VideoStorage:
                         )
                     temporary.write(chunk)
 
-            metadata = probe_video(temporary_path)
+            metadata = await asyncio.to_thread(probe_video, temporary_path)
             if metadata.duration_ms > self.max_duration_ms:
                 raise VideoValidationError(
                     f"video exceeds {self.max_duration_ms} ms duration limit"
