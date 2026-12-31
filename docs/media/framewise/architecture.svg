@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="848" viewBox="0 0 1600 848" role="img">
+  <title>Framewise • 视频追问的请求路径与流式响应</title>
+  <desc>浏览器发起问题，网关安排会话、并发和上下文。两个 vLLM 副本各自维护 KV 缓存。网关只把成功轮次写入历史。</desc>
+  <rect x="0" y="0" width="1600" height="848" fill="#fbfcfa" rx="24" />
+  <text x="48" y="80.5" fill="#15362e" font-size="43" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="start" id="title">一次视频追问的请求路径</text>
+  <text x="1552" y="77.4" fill="#415a63" font-size="26" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="end" id="deployment">双副本部署   /   每张 GPU 运行一份完整模型</text>
+  <rect x="48" y="137" width="292" height="120" rx="26.0" fill="#f0f4f6" stroke="#bdced4" stroke-width="2" />
+  <rect x="406" y="137" width="708" height="120" rx="26.0" fill="#e9f5ed" stroke="#9ac9ad" stroke-width="2" />
+  <rect x="1180" y="137" width="372" height="534" rx="26.0" fill="#fff4e7" stroke="#e8c497" stroke-width="2" />
+  <text x="76" y="184.9" fill="#415a63" font-size="33" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="start" id="web">浏览器</text>
+  <text x="438" y="184.9" fill="#16654c" font-size="33" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="start" id="api">FastAPI 网关</text>
+  <text x="1210" y="184.9" fill="#884915" font-size="33" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="start" id="gpu">vLLM 推理服务</text>
+  <text x="76" y="229.3" fill="#415a63" font-size="23" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="start" id="entry">React</text>
+  <text x="438" y="229.3" fill="#16654c" font-size="23" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="start" id="scope">一个进程管理会话、片段与并发槽位</text>
+  <text x="1210" y="229.3" fill="#884915" font-size="23" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="start" id="replica">每轮只选一个副本</text>
+  <rect x="68" y="282" width="252" height="150" rx="16.0" fill="#ffffff" stroke="#bdced4" stroke-width="2" />
+  <text x="194.0" y="323.6" fill="#415a63" font-size="28" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="ask0">提交问题</text>
+  <text x="194.0" y="364.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="ask1">视频与时间点</text>
+  <text x="194.0" y="406.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="ask2">同一会话追问</text>
+  <rect x="434" y="282" width="280" height="150" rx="16.0" fill="#ffffff" stroke="#9ac9ad" stroke-width="2" />
+  <text x="574.0" y="323.6" fill="#16654c" font-size="28" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="route0">会话路由</text>
+  <text x="574.0" y="364.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="route1">优先复用原副本</text>
+  <text x="574.0" y="406.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="route2">获取并发槽位</text>
+  <rect x="806" y="282" width="280" height="150" rx="16.0" fill="#ffffff" stroke="#9ac9ad" stroke-width="2" />
+  <text x="946.0" y="323.6" fill="#16654c" font-size="28" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="context0">上下文预算</text>
+  <text x="946.0" y="364.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="context1">全片与局部采样</text>
+  <text x="946.0" y="406.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="context2">核算输入长度</text>
+  <text x="1366.0" y="367.1" fill="#884915" font-size="28" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="compatible">OpenAI 兼容请求</text>
+  <text x="1366.0" y="425.4" fill="#15362e" font-size="26" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="ch0">Worker 0   ·   GPU 0</text>
+  <text x="1366.0" y="471.4" fill="#15362e" font-size="26" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="ch1">Worker 1   ·   GPU 1</text>
+  <text x="1366.0" y="516.6" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="cache">每个副本独享 KV 缓存</text>
+  <text x="1366.0" y="572.7" fill="#884915" font-size="27" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="delta">流式返回文本与用量</text>
+  <rect x="68" y="488" width="252" height="150" rx="16.0" fill="#ffffff" stroke="#bdced4" stroke-width="2" />
+  <text x="194.0" y="529.6" fill="#415a63" font-size="28" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="display0">接收 SSE</text>
+  <text x="194.0" y="570.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="display1">增量显示回答</text>
+  <text x="194.0" y="612.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="display2">失败可重试</text>
+  <rect x="434" y="488" width="652" height="150" rx="16.0" fill="#ffffff" stroke="#428965" stroke-width="3" />
+  <text x="760.0" y="531.1" fill="#16654c" font-size="28" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="middle" id="commit_title">流式响应与历史提交</text>
+  <text x="760.0" y="572.6" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="commit_action">网关发出 done 后，写入本轮问答与片段</text>
+  <text x="760.0" y="612.6" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="middle" id="commit_abort">空回答或上游流截断，保留上轮成功状态</text>
+  <line x1="322" y1="357" x2="418" y2="357" stroke="#415a63" stroke-width="3" stroke-dasharray="none" />
+  <path d="M432,357 l-17,-8 v16Z" fill="#415a63" />
+  <line x1="716" y1="357" x2="790" y2="357" stroke="#415a63" stroke-width="3" stroke-dasharray="none" />
+  <path d="M804,357 l-17,-8 v16Z" fill="#415a63" />
+  <line x1="1088" y1="357" x2="1164" y2="357" stroke="#415a63" stroke-width="3" stroke-dasharray="none" />
+  <path d="M1178,357 l-17,-8 v16Z" fill="#415a63" />
+  <line x1="1178" y1="563" x2="1102" y2="563" stroke="#16654c" stroke-width="3" stroke-dasharray="11 6" />
+  <path d="M1088,563 l17,-8 v16Z" fill="#16654c" />
+  <line x1="432" y1="563" x2="336" y2="563" stroke="#16654c" stroke-width="3" stroke-dasharray="11 6" />
+  <path d="M322,563 l17,-8 v16Z" fill="#16654c" />
+  <text x="48" y="741.0" fill="#415a63" font-size="25" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="start" id="legend">实线为请求，虚线为流式返回</text>
+  <text x="48" y="790.1" fill="#415a63" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="start" id="legend2">切换副本后，可能需要重新计算视频前缀</text>
+  <text x="834" y="741.0" fill="#16654c" font-size="25" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="700" text-anchor="start" id="metrics">请求观测</text>
+  <text x="834" y="790.1" fill="#15362e" font-size="24" font-family="&quot;Noto Sans CJK SC&quot;,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,sans-serif" font-weight="400" text-anchor="start" id="instrument">排队时间   /   首字延迟   /   Token 用量   /   APC 命中</text>
+</svg>

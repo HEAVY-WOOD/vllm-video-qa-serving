@@ -84,9 +84,15 @@ context:
         assert app.state.workers["worker-0"].active_requests == 0
 
 
-@pytest.mark.parametrize("memory", [False, True])
-def test_query_clip_lifetime_and_replay(tmp_path, monkeypatch, memory):
+@pytest.mark.parametrize("memory, failover", [(False, False), (True, False), (True, True)])
+def test_query_clip_lifetime_and_replay(tmp_path, monkeypatch, memory, failover):
     config = tmp_path / "server.yaml"
+    backup = """  - id: worker-1
+    host: backup
+    port: 8102
+routing:
+  spillover_on_unhealthy_worker: true
+""" if failover else ""
     config.write_text(f"""runtime:
   data_root: {tmp_path}
 worker_mode: real
@@ -96,12 +102,13 @@ workers:
   - id: worker-0
     host: worker
     port: 8101
-context:
+{backup}context:
   visual_token_budget: 6912
   local_video_token_budget: 2304
   local_video_memory: {memory}
 """)
     sent, counted, clips = [], [], []
+    offline = False
     source_meta = VideoMetadata(600000, 1920, 1080, 24, "h264")
     samples = {}
 
@@ -125,6 +132,8 @@ context:
                 for item in m["content"] if item["type"] == "video_url"]
 
     async def handle(req):
+        if offline and req.url.host == "worker":
+            return httpx.Response(503)
         if req.url.path in ["/health", "/metrics"]:
             return httpx.Response(200, text="ok")
         messages = json.loads(req.content)["messages"]
@@ -143,6 +152,10 @@ context:
             return httpx.Response(200, json={"count": len(tokens), "tokens": tokens})
         assert messages == counted[-1]
         sent.append(messages)
+        if "broken-answer" in str(messages):
+            return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"partial"}}]}\n\n')
+        if "empty-answer" in str(messages):
+            return httpx.Response(200, text="data: [DONE]\n\n")
         usage = json.dumps({"choices": [], "usage": {"prompt_tokens": len(tokens)}})
         return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"ok"}}]}\n\n'
                               f'data: {usage}\n\ndata: [DONE]\n\n')
@@ -201,6 +214,24 @@ context:
             assert [d["cache_status"] for d in repeat["focus_clips"]] == ["hit", "hit"]
             assert urls(sent[-1]) == urls(sent[-2]) and len(clips) == 5
             assert "focus.mp4" not in str(app.state.sessions.history(sid))
+            # A new clip for a failed answer must not replace either remembered window.
+            session = app.state.sessions.get(sid)
+            history, windows = list(session.history), list(session.focus_windows)
+            retained = set(app.state.clip_cache.items)
+            fault = "broken-answer" if failover else "empty-answer"
+            failed = client.post(path, json={"question": "00:20 " + fault})
+            assert "event: error" in failed.text and "event: done" not in failed.text
+            assert session.history == history and session.focus_windows == windows
+            assert len(clips) == 6 and not clips[-1].exists()
+            assert set(app.state.clip_cache.items) == retained
+            assert all(not item.pins for item in app.state.clip_cache.items.values())
+            offline = failover
+            restored = ask("比较两段")
+            assert restored["focus_source"] == "compare"
+            assert restored["context"]["history_messages"] == len(history)
+            assert session.worker_id == ("worker-1" if failover else "worker-0")
+            assert "partial" not in str(sent[-1]) and fault not in str(sent[-1])
+            assert urls(sent[-1]) == urls(sent[-3])
             assert client.delete(f"/v1/sessions/{sid}").status_code == 200
             assert not app.state.clip_cache.items and not any(p.exists() for p in clips)
-        assert app.state.workers["worker-0"].active_requests == 0
+        assert all(w.active_requests == 0 for w in app.state.workers.values())

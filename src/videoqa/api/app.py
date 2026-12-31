@@ -11,7 +11,7 @@ import os
 import json
 import shutil
 import time
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import ExitStack, aclosing, asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator, Callable
 
@@ -81,7 +81,9 @@ class _TurnStream(StreamingResponse):
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
-            await super().__call__(scope, receive, send)
+            # A failed ASGI send leaves the generator suspended at yield.
+            async with aclosing(self.body_iterator):
+                await super().__call__(scope, receive, send)
         finally:
             self._release()
 
@@ -494,7 +496,10 @@ def create_app(
             if not handed_off:
                 release()
 
+        terminal = False
+
         async def event_stream() -> AsyncIterator[str]:
+            nonlocal terminal
             try:
                 request_id = f"{session.session_id}:{turn_id}"
                 yield _sse(
@@ -536,16 +541,20 @@ def create_app(
                     **pair_options,
                 )
                 first_ms = None
-                async for token in generation.tokens(
-                    getattr(worker, "token_delay_seconds", 0.0)
-                ):
-                    if await http_request.is_disconnected():
-                        raise asyncio.CancelledError
-                    if first_ms is None and token:
-                        if admission:
-                            admission.first_text(request_id)
-                        first_ms = (time.perf_counter() - received) * 1000
-                    yield _sse("token", TokenEvent(text=token))
+                tokens = generation.tokens(getattr(worker, "token_delay_seconds", 0.0))
+                async with aclosing(tokens):
+                    async for token in tokens:
+                        if await http_request.is_disconnected():
+                            raise asyncio.CancelledError
+                        if first_ms is None and token:
+                            if admission:
+                                admission.first_text(request_id)
+                            first_ms = (time.perf_counter() - received) * 1000
+                        yield _sse("token", TokenEvent(text=token))
+                if await http_request.is_disconnected():
+                    raise asyncio.CancelledError
+                if not generation.text.strip():
+                    raise RuntimeError("Worker returned no answer")
                 if admission:
                     admission.finish(request_id)
                 generation_metrics = generation.metrics
@@ -580,14 +589,6 @@ def create_app(
                     prompt_tokens=generation_metrics.usage.prompt_tokens,
                     max_tokens=request.max_tokens,
                 )
-                app.state.sessions.mark_success(
-                    session_id,
-                    question=request.question,
-                    answer=generation.text,
-                    user_content=stored_user_content,
-                    history_base=request_history,
-                    focus_windows=[e.key.window for e in clips],
-                )
                 if decision and decision.ticket:
                     ticket = decision.ticket
                     cache = generation_metrics.cache
@@ -604,6 +605,30 @@ def create_app(
                         metrics.prefill_error.labels(
                             worker.worker_id, ticket.source, str(decision.fast).lower()
                         ).observe(abs(cache.prediction_error_tokens))
+                yield _sse("metrics", MetricsEvent(metrics=generation_metrics))
+                if await http_request.is_disconnected():
+                    raise asyncio.CancelledError
+                yield _sse("done", DoneEvent(turn_id=turn_id))
+            except Exception:
+                # Do not forward worker payloads, exception text or local paths.
+                message = "Worker did not return a complete answer. Please retry."
+                terminal = True
+                app.state.sessions.mark_error(session_id, message)
+                metrics.session_errors.inc()
+                metrics.turns.labels(outcome="error").inc()
+                metrics.record_http("/v1/sessions/{session_id}/turns", 500)
+                yield _sse("error", ErrorEvent(code="worker_error", message=message))
+            else:
+                # ASGI accepted done. Commit once, still holding the session lock.
+                terminal = True
+                app.state.sessions.mark_success(
+                    session_id,
+                    question=request.question,
+                    answer=generation.text,
+                    user_content=stored_user_content,
+                    history_base=request_history,
+                    focus_windows=[e.key.window for e in clips],
+                )
                 if use_memory:
                     # Publish only after a successful turn. Store no file paths in history.
                     clip_cache.commit(clips)
@@ -618,32 +643,20 @@ def create_app(
                     ).inc()
                 metrics.turns.labels(outcome="success").inc()
                 metrics.record_http("/v1/sessions/{session_id}/turns", 200)
-                yield _sse("metrics", MetricsEvent(metrics=generation_metrics))
-                yield _sse("done", DoneEvent(turn_id=turn_id))
                 if (speculate and focus_source == "timestamp"
                         and len(session.focus_windows) == 2 and len(clips) == 1
                         and details[0].cache_status == "miss"):
                     warmer.schedule(worker, session, turn_number, clips[0].key,
                                     manager.max_model_len, sampler.budget)
-            except asyncio.CancelledError:
-                app.state.sessions.mark_cancelled(session_id)
-                metrics.sse_disconnects.inc()
-                metrics.turns.labels(outcome="cancelled").inc()
-                metrics.record_http("/v1/sessions/{session_id}/turns", 499)
-                raise
-            except Exception as exc:
-                app.state.sessions.mark_error(session_id, str(exc))
-                metrics.session_errors.inc()
-                metrics.turns.labels(outcome="error").inc()
-                metrics.record_http("/v1/sessions/{session_id}/turns", 500)
-                yield _sse(
-                    "error",
-                    ErrorEvent(code="worker_error", message=str(exc)[:300]),
-                )
 
         def finish_turn() -> None:
             try:
                 release()
+                if not terminal:
+                    app.state.sessions.mark_cancelled(session_id)
+                    metrics.sse_disconnects.inc()
+                    metrics.turns.labels(outcome="cancelled").inc()
+                    metrics.record_http("/v1/sessions/{session_id}/turns", 499)
             finally:
                 gate.release()
 

@@ -21,9 +21,12 @@ Gateway 支持进程内 mock 和已启动的真实 vLLM worker。通过 `/readyz
 
 ## Session recovery
 
-worker 异常会发送 `error` 事件，并把 session 标记为 `error`。下一次 turn 允许重试，session 会自动回到 `active`，同时增加 `recovery_count`。
+每轮默认生成上限为 256 tokens，允许显式指定 1 到 4096。前台只发起一次生成请求。即使 worker 返回 `finish_reason=length`，也不会自动续写。
 
-客户端取消 SSE 不会把 session 标记为错误。会话保留为 active，并增加 `cancelled_count`。worker 槽位会在取消路径释放。
+- **成功**　真实 worker 必须返回 `data: [DONE]`，拼接后的回答必须包含非空白文字。`delta.content=null` 不产生文字，非空回答保留原始空格。兼容省略 `finish_reason` 的 worker。网关依次发送 `meta`、`token`、`metrics` 和 `done`。只有 `done` 的 ASGI 发送调用成功返回，才在会话锁内写入一轮历史并更新片段记忆。这个边界无法证明浏览器已收到数据。
+- **生成失败**　空回答、纯空白、仅 usage、损坏的 JSON、worker 报错、`abort`、`error` 或缺失 `[DONE]` 都使本轮失败。已开始的 SSE 仍为 HTTP 200，网关以 `error` 事件结束，`code` 为 `worker_error`，不发送 `done`。`message` 和会话中的 `last_error` 不回显上游异常。客户端应丢弃本轮临时输出，可以在原会话重新提问。会话从 `error` 恢复为 `active`，`recovery_count` 增加一次。
+- **中断**　网关在完成前检测到客户端断连或发送被取消时，不提交本轮记录，也不要求客户端收到错误事件。取消的 SSE 轮次计入 `cancelled_count`，会话仍为 `active`。仅收到 `metrics` 不能判定成功。
+- **历史和资源**　失败与取消均保留此前已成功提交的历史和片段窗口，包括首轮重试所需的视频引用。已分配的轮次编号仍计入 `turn_count`，重试使用新的编号。流结束时释放会话锁、并发槽位、准入状态和片段引用。
 
 ## Prometheus metrics
 
@@ -46,7 +49,7 @@ worker 异常会发送 `error` 事件，并把 session 标记为 `error`。下�
 - `metrics.worker_response_id` 对应 `chatcmpl-` 加 `metrics.request_id`。明确的 ID 冲突会使该轮失败。
 - `metrics.cache.attribution` 为 `vllm_request_usage` 时，命中量直接来自这一轮的 `usage.prompt_tokens_details.cached_tokens`。APC 分母为本轮所有 prompt token。按负载统计时用总命中量除以总输入量。
 - 并发下没有可靠命中量时，归因标为 `unavailable`，相关数值为 null。原生计数为 0 表示确实未命中。多模态处理缓存、GPU 和 KV 占用仍为共享指标，不能从重叠窗口推算各请求的占用。
-- 默认单槽旧配置保留 `worker_counter_delta_single_concurrency`，要求使用者独占该 worker。其他网关或外部请求会影响差分。
+- 默认单槽旧配置保留 `worker_counter_delta_single_concurrency`，要求使用者独占该 worker。其他网关或外部请求会影响差分。若请求前的指标抓取失败，累计读数可能被误记为单次用量。请参阅[缓存观测边界](known_issues.md#缓存观测与并发)。
 - `metrics.timing.session_queue_ms` 记录会话等待，`queue_ms` 记录网关槽位等待，`admission_wait_ms` 记录预检后等待提交生成的时间，`engine_queue_ms` 记录 vLLM 从入队到首次调度的等待。`foreground_queue_ms` 为这四项之和，缺少引擎数据时为 null。各项不含视频处理和预检，已经包含在端到端 TTFT 中。
 - `admission_reason` 的取值有 `continuous`（未启用）、`short`（短输入）、`clear`（无需等待）、`after_prefill` 或 `after_decode`（遇到的第一个阻塞阶段）、`deadline`（等待到期）。真实模式下直接提交的等待为 0。mock 模式的准入字段为 null。
 - `tpot_ms` 等于原生 `decode_ms` 除以输出 token 数减一。生成不足两个 token 或缺少引擎计时时为 null。SSE 文本块可包含多个 token，客户端相邻文本块的间隔应单独统计。
