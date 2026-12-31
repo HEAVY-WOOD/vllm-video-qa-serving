@@ -26,13 +26,17 @@ vllm-video-qa-serving/
   docs/benchmark_eval.md
   docs/cache_replay.md
   docs/demo.md
+  docs/gpu-validation.md
   docs/known_issues.md
   docs/media-sources.md
+  docs/media/framewise/architecture.svg
   docs/media/framewise/compare.png
   docs/media/framewise/framewise.mp4
   docs/media/framewise/inspector.png
   docs/media/framewise/orbit.mp4
   docs/media/framewise/preview.gif
+  docs/media/framewise/recovery.mp4
+  docs/media/framewise/recovery.png
   docs/media/framewise/welcome.png
   docs/media/framewise/workspace.png
   docs/operations.md
