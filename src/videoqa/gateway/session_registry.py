@@ -95,6 +95,8 @@ class SessionRegistry:
         focus_windows: list[tuple[int, int]] | None = None,
     ) -> None:
         session = self.get(session_id)
+        if answer is not None and not answer.strip():
+            raise ValueError("Cannot commit a blank answer")
         session.status = "active"
         session.last_error = None
         if question is not None and answer is not None:

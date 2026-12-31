@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import AsyncIterator
 
@@ -123,14 +124,17 @@ class RealStreamGeneration:
         before = await self.worker.legacy_snapshot()
         usage = WorkerUsage()
         chunks: list[str] = []
-        async for chunk in self.worker.client.stream_generate(self.request):
-            if chunk.usage is not None:
-                usage = chunk.usage
-            if chunk.text:
-                chunks.append(chunk.text)
-                if delay_seconds > 0:
-                    await asyncio.sleep(delay_seconds)
-                yield chunk.text
+        async with aclosing(self.worker.client.stream_generate(self.request)) as stream:
+            async for chunk in stream:
+                if chunk.finish_reason in {"abort", "error"}:
+                    raise RuntimeError("vLLM terminated generation")
+                if chunk.usage is not None:
+                    usage = chunk.usage
+                if chunk.text:
+                    chunks.append(chunk.text)
+                    if delay_seconds > 0:
+                        await asyncio.sleep(delay_seconds)
+                    yield chunk.text
         self.text = "".join(chunks)
         after = await self.worker.legacy_snapshot()
         self.metrics = _observation_metrics(

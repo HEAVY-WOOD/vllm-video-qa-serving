@@ -402,15 +402,16 @@ class VLLMWorkerClient:
         ) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
-                if not line or not line.startswith("data:"):
+                if line.startswith("event:") and line[6:].strip() == "error":
+                    raise RuntimeError("vLLM reported a streaming error")
+                if not line.startswith("data:"):
                     continue
                 raw = line[5:].strip()
                 if raw == "[DONE]":
-                    break
-                try:
-                    payload = json.loads(raw)
-                except json.JSONDecodeError:
-                    continue
+                    return
+                payload = json.loads(raw)
+                if not isinstance(payload, dict) or "error" in payload:
+                    raise RuntimeError("Invalid vLLM stream event")
                 usage = _parse_usage(payload, request.request_id)
                 choices = payload.get("choices") or []
                 if not choices:
@@ -419,9 +420,13 @@ class VLLMWorkerClient:
                     continue
                 choice = choices[0] or {}
                 delta = choice.get("delta") or {}
-                text = _message_text(delta.get("content", ""))
+                content = delta.get("content")
+                if content is not None and not isinstance(content, (str, list)):
+                    raise RuntimeError("Invalid vLLM text delta")
+                text = _message_text(content or "")
                 yield WorkerStreamChunk(
                     text=text,
                     finish_reason=choice.get("finish_reason"),
                     usage=usage,
                 )
+            raise RuntimeError("vLLM stream closed before [DONE]")
