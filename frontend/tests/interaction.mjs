@@ -91,7 +91,9 @@ async function run(local) {
         ['meta', { worker_id: worker, turn_id: String(id), request_id: 'q' + id, session_id: 's' }],
         ['token', { text: '模拟流 ' + id }],
       ]
-      if (id !== 2)
+      if (id === 4) {
+        events.push(['error', { code: 'worker_error', message: 'Worker did not return a complete answer. Please retry.' }])
+      } else if (id !== 2) {
         events.push(
           [
             'metrics',
@@ -110,6 +112,7 @@ async function run(local) {
           ],
           ['done', { turn_id: String(id) }],
         )
+      }
       return route.fulfill({
         contentType: 'text/event-stream',
         body: events.map(([n, d]) => 'event: ' + n + '\ndata: ' + JSON.stringify(d) + '\n\n').join(''),
@@ -276,6 +279,19 @@ async function gateway(p, requests, log) {
   await p.getByRole('button', { name: '上一轮详情' }).click()
   await p.getByText('第 1 轮').waitFor()
   await p.getByText('mock-model　·　stub-1').waitFor()
+  await p.keyboard.press('Escape')
+  await box.fill('上游显式报错')
+  await box.press('Enter')
+  const failed = p.locator('article').filter({ hasText: '上游显式报错' }).last()
+  await failed.getByText(/Worker did not return a complete answer/).waitFor()
+  assert.equal(await failed.locator('.stamp').count(), 0)
+  assert.equal(await failed.getByText('推理详情').count(), 0)
+  await failed.getByText('重试').click()
+  await p.locator('.answerOpts').last().getByText('推理详情').click()
+  await p.getByText('mock-model　·　stub-5').waitFor()
+  assert.deepEqual(requests[4], requests[3])
+  assert.equal(requests.length, 5)
+  console.log('PASS explicit SSE error, no committed clip, retry with the original payload')
   await Promise.all([p.waitForRequest((r) => r.method() === 'DELETE'), p.getByText('新建').click()])
   await p.locator('.sample').waitFor()
   assert.equal(log.at(-1), 'DELETE /v1/sessions/s')
