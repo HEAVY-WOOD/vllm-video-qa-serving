@@ -26,6 +26,7 @@ vllm-video-qa-serving/
   docs/benchmark_eval.md
   docs/cache_replay.md
   docs/demo.md
+  docs/known_issues.md
   docs/media-sources.md
   docs/media/framewise/compare.png
   docs/media/framewise/framewise.mp4
@@ -37,6 +38,7 @@ vllm-video-qa-serving/
   docs/operations.md
   docs/project_tree.txt
   docs/release_checklist.md
+  docs/releases/v0.3.1.md
   docs/stage10_dual_worker.md
   docs/stage11_benchmark_report.md
   docs/stage12_release.md
@@ -122,6 +124,7 @@ vllm-video-qa-serving/
   tests/integration/test_real_worker_routing.py
   tests/integration/test_sampling_route.py
   tests/integration/test_session_sse.py
+  tests/integration/test_stream_integrity.py
   tests/integration/test_worker_adapter.py
   tests/integration/test_worker_sse.py
   tests/regression/test_default_config.py
@@ -132,6 +135,7 @@ vllm-video-qa-serving/
   tests/unit/test_context_budget.py
   tests/unit/test_portable_config.py
   tests/unit/test_prefill_policy.py
+  tests/unit/test_release_metadata.py
   tests/unit/test_schema_import.py
   tests/unit/test_video_focus.py
   tests/unit/test_video_sampling.py

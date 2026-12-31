@@ -54,6 +54,8 @@ VITE_USE_MOCK=true npm run dev
 
 录屏后，我们用两个会话交换 A、B 的提问顺序，核对时间标签和画面是否一起换序。每个会话绑定一个独立的 Qwen2.5-VL-7B-Instruct 实例，各用一张 RTX 3090。两次双片段比较的网关首字延迟分别为 **1,067 ms** 和 **745 ms**。这两次请求使用了预热缓存，完整耗时和测试条件见[实测记录](docs/demo.md#正序与逆序核对)。
 
-模型可能把虚构行星当成真实天体，请结合原片核对。真实模式会把视频上传至网关，默认服务未启用身份认证，建议仅在本机或受控环境中使用。
+模型可能把虚构行星当成真实天体，也可能在反向比较时把 A、B 的内容说反。请点击时间标签核对原片。[已知问题及处理方法](docs/known_issues.md)
 
-[部署与调优](docs/operations.md) · [接口字段](docs/api.md) · [公开数据集评测](docs/benchmark_eval.md) · [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [素材说明](docs/media-sources.md) · [MIT](LICENSE) · [CI](https://github.com/HEAVY-WOOD/vllm-video-qa-serving/actions/workflows/ci.yml)
+真实模式会把视频上传至网关，默认服务未启用身份认证，建议仅在本机或受控环境中使用。
+
+[部署与调优](docs/operations.md) · [接口字段](docs/api.md) · [公开数据集评测](docs/benchmark_eval.md) · [贡献指南](CONTRIBUTING.md) · [版本说明](docs/releases/v0.3.1.md) · [更新记录](CHANGELOG.md) · [素材说明](docs/media-sources.md) · [MIT](LICENSE) · [CI](https://github.com/HEAVY-WOOD/vllm-video-qa-serving/actions/workflows/ci.yml)
